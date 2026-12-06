@@ -54,3 +54,8 @@ Skype
 Telegram
 
 Google Assistant
+
+## AI Governance (Lab 7)
+Controls added: `app/privacy.py` (PII masking), `app/human_review.py` (human oversight, `PENDING_REVIEW`),
+`app/audit_logger.py` (audit log), `app/pipeline.py` (wired into `/post` in `index.py`).
+Docs: `governance/`. CI: `.github/workflows/governance-checks.yml`. Run tests: `pip install pytest && pytest -v`.

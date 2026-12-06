@@ -3,8 +3,10 @@ from pprint import pprint
 import json, re
 from nltk.corpus import stopwords, wordnet
 import nltk
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 from vaderSentiment.vaderSentiment import SentimentIntensityAnalyzer
+from app.audit_logger import AuditLogger
+from app.pipeline import apply_governance, label_response
 
 # ngrok.exe http -host-header=rewrite localhost:5000
 stop_words = set(stopwords.words("english"))
@@ -15,6 +17,7 @@ stop_words.update([
 
 
 app = Flask(__name__)
+audit_logger = AuditLogger("audit.log")  # governance: audit trail
 
 
 unidentified = {
@@ -70,10 +73,13 @@ def tagged_to_synset(word, tag):
 
 
 def insert_to_db(qt, q, a):
-	sql = "insert into `legionzbot` (`query`, `addressed`, `query_type`) values ('{0}', '{1}', '{2}')".format(q, a, qt)
-	print(sql)
+	# GOVERNANCE FIX: parameterised query (was string-formatted -> SQL injection);
+	# q is already PII-masked by apply_governance(); raw SQL is no longer printed.
 	con = create_engine("mysql+pymysql://root:@127.0.0.1:3306/cb")
-	con.execute(sql)
+	con.execute(
+		text("insert into `legionzbot` (`query`, `addressed`, `query_type`) values (:q, :a, :qt)"),
+		{"q": q, "a": a, "qt": qt},
+	)
 
 
 def get_query_type_by_sentiment(text):
@@ -125,7 +131,7 @@ def lookup(terms, query):
 	for category in unidentified:
 		if set(enhanced).intersection(unidentified[category]["keywords"]):
 			mx = -1
-			for index, question in enumerate(unidentified[category["questions"]]):
+			for index, question in enumerate(unidentified[category]["questions"]):
 				score = sentence_similarity(terms, question)
 				if score > mx:
 					mx = score
@@ -164,14 +170,19 @@ def process(arg):
 @app.route('/post', methods=['POST'])
 def parser():
 	params = request.get_json(silent=True, force=True)
-	pprint(params)
-	outcome = process(params)
+	# GOVERNANCE: PII masking + human oversight BEFORE the bot processes the text.
+	# (pprint(params) removed: it printed raw user messages.)
+	params, review_message = apply_governance(params, audit_logger)
+	if review_message:
+		outcome = review_message
+	else:
+		outcome = label_response(process(params), audit_logger)
 	response = make_response(json.dumps({"fulfillmentText": outcome, "source": "MHSSCOE"}))
 	response.headers['Content-Type'] = 'application/json'
 	return response
 
 
 if __name__ == '__main__':
-	app.run(debug=True)
+	app.run(debug=False)  # governance: debug mode disabled
 
 # run Flask app

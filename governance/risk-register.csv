@@ -1,0 +1,9 @@
+Risk ID,Risk Description,Likelihood,Impact,Risk Level,Mitigation Strategy,Responsible Owner
+R-01,SQL injection: insert_to_db built SQL with string formatting from user input,High,High,High,Parameterised query via SQLAlchemy text(); remove SQL printing,Backend Developer
+R-02,Sensitive information disclosure: user emails/phones logged by pprint and stored in DB in clear text,High,High,High,PII masking in privacy.py before processing/storage; pprint of raw request removed,Data Protection Officer
+R-03,Incorrect or irrelevant bot answers on mutual fund questions (keyword/synonym matching),High,Medium,High,[AI-generated response] label; fallback message; review of unanswered queries stored in DB,AI Product Owner
+R-04,Lack of human oversight: investment advice or complaints answered automatically,Medium,High,High,Triggers in human_review.py; PENDING_REVIEW status; bot gives no final advice,Support Team Lead
+R-05,Unauthorized data access: committed .env and db.sqlite3; MySQL root user without password,Medium,High,High,Remove secrets and DB from repo; use environment variables; least-privilege DB user,IT Administrator
+R-06,Prompt/input injection: crafted queries manipulate keyword/intent matching,Medium,Medium,Medium,Input cleaning; length limits; audit logging of requests,Security Engineer
+R-07,Flask debug mode enabled exposes interactive debugger (remote code execution),Medium,High,High,debug=False; run via gunicorn in production,Backend Developer
+R-08,Audit log tampering or loss,Low,Medium,Low,Append-only storage; backups; central log forwarding,IT Administrator
